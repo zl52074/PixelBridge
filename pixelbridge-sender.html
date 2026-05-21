@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>PixelBridge · 发送端</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Instrument+Serif:ital@0;1&display=swap');
+:root {
+  --bg:#f5f2ee;--surface:#fff;--surface2:#ede9e3;--border:#d8d2c8;--border2:#c8c0b4;
+  --text:#1a1814;--muted:#8a8278;--accent:#c8440a;--accent-bg:#fdf0eb;
+  --accent2:#1a6b3c;--accent2-bg:#edf7f1;--blue:#1a4a8a;--blue-bg:#edf2fa;
+  --mono:'IBM Plex Mono',monospace;--serif:'Instrument Serif',serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--mono);min-height:100vh;padding:28px 32px;}
+header{display:flex;align-items:baseline;gap:14px;margin-bottom:28px;padding-bottom:18px;border-bottom:1.5px solid var(--border);}
+.logo{font-family:var(--serif);font-size:26px;letter-spacing:-0.5px;}
+.logo em{color:var(--accent);font-style:italic;}
+.role-tag{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);border:1px solid var(--border2);padding:2px 8px;border-radius:2px;}
+.layout{display:grid;grid-template-columns:1fr 300px;gap:20px;align-items:start;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:18px 20px;margin-bottom:14px;}
+.card-title{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border);}
+.upload-zone{border:1.5px dashed var(--border2);border-radius:5px;padding:36px 24px;text-align:center;cursor:pointer;transition:all .18s;background:var(--surface2);margin-bottom:14px;}
+.upload-zone:hover,.upload-zone.over{border-color:var(--accent);background:var(--accent-bg);}
+.upload-zone .icon{font-size:28px;margin-bottom:10px;opacity:.6;}
+.upload-zone h2{font-family:var(--serif);font-size:17px;margin-bottom:5px;font-weight:400;}
+.upload-zone p{font-size:10px;color:var(--muted);}
+#fileInput{display:none;}
+.config-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+.cfg{background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:11px 14px;}
+.cfg label{display:block;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:6px;}
+.cfg .val{font-size:16px;font-weight:600;color:var(--accent);}
+.cfg .unit{font-size:10px;color:var(--muted);margin-left:3px;}
+.cfg input[type=range]{width:100%;margin-top:4px;accent-color:var(--accent);}
+.cfg select{background:transparent;border:none;font-family:var(--mono);font-size:13px;font-weight:600;color:var(--accent);cursor:pointer;outline:none;width:100%;}
+.file-info{display:none;background:var(--accent-bg);border:1px solid #e8c4b4;border-radius:5px;padding:12px 16px;margin-bottom:14px;font-size:11px;}
+.file-info.show{display:flex;gap:16px;align-items:center;flex-wrap:wrap;}
+.fi-name{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.fi-meta{color:var(--muted);white-space:nowrap;}
+.fi-k{color:var(--accent);font-weight:600;white-space:nowrap;}
+.controls{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;}
+.btn{font-family:var(--mono);font-size:11px;letter-spacing:.5px;padding:9px 18px;border-radius:4px;border:1.5px solid;cursor:pointer;transition:all .15s;font-weight:600;}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+.btn-primary:hover{background:#a83608;}
+.btn-primary:disabled{opacity:.35;cursor:not-allowed;}
+.btn-ghost{background:transparent;border-color:var(--border2);color:var(--muted);}
+.btn-ghost:hover{border-color:var(--text);color:var(--text);}
+.btn-ghost:disabled{opacity:.35;cursor:not-allowed;}
+.progress-wrap{display:none;margin-bottom:10px;}
+.progress-wrap.show{display:block;}
+.progress-track{height:4px;background:var(--surface2);border-radius:2px;overflow:hidden;margin-bottom:6px;}
+.progress-fill{height:100%;background:var(--accent);border-radius:2px;transition:width .4s;width:0%;}
+.progress-meta{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);}
+.status{font-size:11px;color:var(--muted);min-height:16px;margin-bottom:14px;}
+.stage-wrap{display:none;background:var(--surface);border:1px solid var(--border);border-radius:6px;overflow:hidden;margin-bottom:14px;}
+.stage-wrap.show{display:block;}
+.stage-header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border);font-size:10px;color:var(--muted);}
+.pulse{width:7px;height:7px;border-radius:50%;background:var(--muted);}
+.pulse.on{background:var(--accent);animation:blink 1s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+#txCanvas{display:block;width:100%;image-rendering:pixelated;}
+.ftbadge{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;padding:2px 7px;border-radius:2px;font-weight:600;}
+.ftbadge.sync{background:#fef3c7;color:#92400e;border:1px solid #f6d860;}
+.ftbadge.data{background:var(--blue-bg);color:var(--blue);border:1px solid #b8cef0;}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;}
+.stat-box{background:var(--surface2);border-radius:4px;padding:10px 12px;}
+.stat-label{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:3px;}
+.stat-val{font-size:16px;font-weight:600;color:var(--text);}
+.stat-val.accent{color:var(--accent);}
+.stat-val.green{color:var(--accent2);}
+.stat-val.blue{color:var(--blue);}
+.legend{display:flex;flex-direction:column;gap:6px;font-size:10px;color:var(--muted);}
+.legend-row{display:flex;align-items:center;gap:8px;}
+.legend-dot{width:12px;height:12px;border-radius:2px;flex-shrink:0;}
+.lt-info{background:var(--blue-bg);border:1px solid #b8cef0;border-radius:5px;padding:12px 14px;font-size:10px;color:var(--blue);line-height:1.8;}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">Pixel<em>Bridge</em></span>
+  <span class="role-tag">TX · 发送端</span>
+</header>
+<div class="layout">
+<div class="left-col">
+  <div class="upload-zone" id="uploadZone">
+    <div class="icon">📂</div>
+    <h2>拖拽文件到此处，或点击选择</h2>
+    <p>LT喷泉码编码 · 像素矩阵传输 · 无需重传</p>
+  </div>
+  <input type="file" id="fileInput">
+  <div class="config-grid">
+    <div class="cfg"><label>格子大小</label><span class="val" id="cellVal">16</span><span class="unit">px</span><input type="range" id="cellSize" min="8" max="32" value="16" step="2"></div>
+    <div class="cfg"><label>帧间隔</label><span class="val" id="fpsVal">300</span><span class="unit">ms</span><input type="range" id="frameInterval" min="100" max="1500" value="300" step="50"></div>
+    <div class="cfg"><label>冗余比例</label><span class="val" id="redundVal">20</span><span class="unit">%</span><input type="range" id="redundancy" min="5" max="60" value="20" step="5"></div>
+    <div class="cfg"><label>画布分辨率</label><select id="resolution"><option value="1280x720">1280×720</option><option value="1920x1080" selected>1920×1080</option></select></div>
+  </div>
+  <div class="file-info" id="fileInfo"><span class="fi-name" id="fiName">-</span><span class="fi-meta" id="fiMeta">-</span><span class="fi-k" id="fiK">-</span></div>
+  <div class="controls">
+    <button class="btn btn-primary" id="btnStart" disabled>▶ 开始传输</button>
+    <button class="btn btn-ghost" id="btnPause" disabled>⏸ 暂停</button>
+    <button class="btn btn-ghost" id="btnStop" disabled>■ 停止</button>
+  </div>
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-meta"><span id="progressLabel">-</span><span id="progressEta">-</span></div>
+  </div>
+  <div class="status" id="statusBar">等待文件...</div>
+  <div class="stage-wrap" id="stageWrap">
+    <div class="stage-header">
+      <div class="pulse" id="pulseDot"></div>
+      <span id="ftBadge" class="ftbadge sync">SYNC</span>
+      <span id="frameDesc" style="margin-left:6px;">-</span>
+      <span style="margin-left:auto;display:flex;align-items:center;gap:10px;">
+        <span id="capInfo">-</span>
+        <button id="btnFullscreen" class="btn btn-ghost" style="padding:4px 10px;font-size:10px;" title="全屏显示（ESC退出）">⛶ 全屏</button>
+      </span>
+    </div>
+    <canvas id="txCanvas"></canvas>
+  </div>
+
+  <!-- 全屏覆盖层 -->
+  <div id="fullscreenOverlay" style="
+    display:none; position:fixed; inset:0; z-index:9999;
+    background:#000; cursor:none;
+  ">
+    <canvas id="txCanvasFS" style="width:100%;height:100%;image-rendering:pixelated;display:block;"></canvas>
+
+  </div>
+</div>
+<div class="right-col">
+  <div class="card">
+    <div class="card-title">传输统计</div>
+    <div class="stat-grid">
+      <div class="stat-box"><div class="stat-label">已发编码块</div><div class="stat-val accent" id="sSent">0</div></div>
+      <div class="stat-box"><div class="stat-label">原始块 K</div><div class="stat-val" id="sK">-</div></div>
+      <div class="stat-box"><div class="stat-label">每帧容量</div><div class="stat-val blue" id="sCap">-</div></div>
+      <div class="stat-box"><div class="stat-label">理论速率</div><div class="stat-val green" id="sRate">-</div></div>
+      <div class="stat-box"><div class="stat-label">当前轮次</div><div class="stat-val" id="sRound">-</div></div>
+      <div class="stat-box"><div class="stat-label">已用时</div><div class="stat-val" id="sElapsed">0s</div></div>
+    </div>
+    <div class="card-title" style="margin-top:4px;">像素图例</div>
+    <div class="legend">
+      <div class="legend-row"><div class="legend-dot" style="background:#1a1814;"></div>数据位 1（黑）</div>
+      <div class="legend-row"><div class="legend-dot" style="background:#f5f2ee;border:1px solid #d8d2c8;"></div>数据位 0（白）</div>
+      <div class="legend-row"><div class="legend-dot" style="background:#dc1414;"></div>锚点 左上（红）YUV最优</div>
+      <div class="legend-row"><div class="legend-dot" style="background:#00c8c8;"></div>锚点 右上（青）</div>
+      <div class="legend-row"><div class="legend-dot" style="background:#50c800;"></div>锚点 左下（黄绿）</div>
+      <div class="legend-row"><div class="legend-dot" style="background:#003cdc;"></div>锚点 右下（蓝）</div>
+      <div class="legend-row"><div class="legend-dot" style="background:#1a1814;"></div>帧头+数据（黑=1）</div>
+    </div>
+  </div>
+  <div class="lt-info"><strong>喷泉码工作原理</strong><br>发送端持续生成编码块（无限流）。接收端收到任意 K×1.05 个块后自动还原文件，无需重传，无需按序，丢帧自动吸收。</div>
+</div>
+</div>
+
+<script>
+// ══ LT喷泉码（改进度分布，兼容小K值）══
+function makePRNG(seed){let s=seed>>>0;return()=>{s=(Math.imul(1664525,s)+1013904223)>>>0;return s/0xFFFFFFFF;};}
+
+function ltDegree(K, rng) {
+  const r = rng();
+  if (r < 0.40) return 1;
+  if (r < 0.70) return 2;
+  if (r < 0.85) return Math.min(3, K);
+  return Math.min(K, Math.max(1, Math.round(Math.exp(rng() * Math.log(K)))));
+}
+
+function getSourceIndices(idx, K) {
+  const rng = makePRNG(idx + 1);
+  const round = Math.floor(idx / K);
+  const pos   = idx % K;
+  if (round === 0) return [pos]; // 第0轮：直接复制各源块
+  if (round === 1) {
+    // 第1轮：错位补漏（K>4才有意义，小K直接用随机确保覆盖）
+    if (K > 4) return [(pos + Math.floor(K/2)) % K];
+    // K<=4：枚举所有源块的degree=1确保全覆盖
+    return [pos % K];  // 和round=0相同，接收端需要多收几帧用随机块补
+  }
+  // 第2轮起随机度分布
+  const deg = Math.min(ltDegree(K, rng), K);
+  const indices = new Set();
+  while(indices.size < deg) indices.add(Math.floor(rng() * K));
+  return [...indices];
+}
+
+function ltEncode(blocks,idx,bsz){const K=blocks.length,out=new Uint8Array(bsz);for(const si of getSourceIndices(idx,K)){const s=blocks[si];for(let b=0;b<bsz;b++)out[b]^=s[b];}return out;}
+function makeSourceBlocks(data,bsz){const r=[];for(let i=0;i<data.length;i+=bsz){const c=new Uint8Array(bsz);c.set(data.slice(i,Math.min(i+bsz,data.length)));r.push(c);}return r;}
+
+// ══ 压缩工具 ══
+async function compressFile(data, filename) {
+  // 格式：[4字节 文件名字节长度][文件名UTF-8][deflate压缩数据]
+  const fnBytes = new TextEncoder().encode(filename);
+  const cs = new CompressionStream('deflate');
+  const writer = cs.writable.getWriter();
+  writer.write(data);
+  writer.close();
+  const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+
+  const header = new Uint8Array(4 + fnBytes.length);
+  new DataView(header.buffer).setUint32(0, fnBytes.length, false);
+  header.set(fnBytes, 4);
+
+  const result = new Uint8Array(header.length + compressed.length);
+  result.set(header, 0);
+  result.set(compressed, header.length);
+  return result;
+}
+
+// ══ CRC32 ══
+const CRC32=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let j=0;j<8;j++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[i]=c;}return buf=>{let c=0xFFFFFFFF;for(let i=0;i<buf.length;i++)c=t[(c^buf[i])&0xFF]^(c>>>8);return((c^0xFFFFFFFF)>>>0).toString(16).padStart(8,'0');};})();
+async function sha256hex(buf){const h=await crypto.subtle.digest('SHA-256',buf);return Array.from(new Uint8Array(h)).map(b=>b.toString(16).padStart(2,'0')).join('');}
+
+// ══ 像素渲染 ══
+const AS=3,HR=9; // ANCHOR_SIZE, HEADER_ROWS（4行才能放下128字节=1024bits的帧头）
+const C={K:[0x00,0x00,0x00],W:[0xff,0xff,0xff],TL:[0xdc,0x14,0x14],TR:[0x00,0xc8,0xc8],BL:[0x50,0xc8,0x00],BR:[0x00,0x3c,0xdc]}; // 纯黑纯白最大对比度
+
+function renderFrame(canvas,cs,hdr,data,cw,ch){
+  const cols=Math.floor(cw/cs),rows=Math.floor(ch/cs);
+  canvas.width=cw;canvas.height=ch;
+  const ctx=canvas.getContext('2d');
+  const img=ctx.createImageData(cw,ch);const px=img.data;
+  // 白色背景
+  for(let i=0;i<px.length;i+=4){px[i]=C.W[0];px[i+1]=C.W[1];px[i+2]=C.W[2];px[i+3]=255;}
+  function cell(c,r,col){
+    const x0=c*cs,y0=r*cs;
+    for(let dy=0;dy<cs;dy++)for(let dx=0;dx<cs;dx++){const o=((y0+dy)*cw+(x0+dx))*4;px[o]=col[0];px[o+1]=col[1];px[o+2]=col[2];px[o+3]=255;}
+  }
+  // 四角锚点（四色各异）
+  for(let r=0;r<AS;r++)for(let c=0;c<AS;c++)cell(c,r,C.TL);
+  for(let r=0;r<AS;r++)for(let c=cols-AS;c<cols;c++)cell(c,r,C.TR);
+  for(let r=rows-AS;r<rows;r++)for(let c=0;c<AS;c++)cell(c,r,C.BL);
+  for(let r=rows-AS;r<rows;r++)for(let c=cols-AS;c<cols;c++)cell(c,r,C.BR);
+  // 帧头（从第AS行开始，跳过锚点行，避免色彩污染）
+  const dc0=AS,dc1=cols-AS;let hb=0;
+  for(let r=AS;r<AS+HR;r++)for(let c=dc0;c<dc1;c++){
+    const bit=hb<hdr.length*8?((hdr[Math.floor(hb/8)]>>(7-hb%8))&1):0;
+    cell(c,r,bit?C.K:C.W);hb++;
+  }
+  // 数据区（黑白）
+  const rs=AS+HR,re=rows-AS;let db=0; // 数据从锚点行+帧头行之后开始
+  outerLoop:for(let r=rs;r<re;r++)for(let c=dc0;c<dc1;c++){
+    const bit=db<data.length*8?((data[Math.floor(db/8)]>>(7-db%8))&1):0;
+    cell(c,r,bit?C.K:C.W);db++;
+    if(db>=data.length*8)break outerLoop;
+  }
+  ctx.putImageData(img,0,0);
+  return Math.floor((dc1-dc0)*(re-rs)/8);
+}
+
+function makeDataHdr(sid,bi,K,bs,fs,crc,cols,rows){
+  const buf=new Uint8Array(64),dv=new DataView(buf.buffer);
+  dv.setUint32(0,0xDEADBEEF,false);dv.setUint32(4,sid,false);dv.setUint32(8,bi,false);
+  dv.setUint32(12,K,false);dv.setUint32(16,bs,false);dv.setUint32(20,fs,false);buf[24]=0xFF;
+  buf.set(crc.match(/../g).map(h=>parseInt(h,16)),25);
+  dv.setUint16(29,cols,false); dv.setUint16(31,rows,false); // 发送端真实格子数
+  return buf;
+}
+function makeSyncHdr(sid,K,bs,fs,sha,fn,cols,rows){
+  const buf=new Uint8Array(128),dv=new DataView(buf.buffer);
+  dv.setUint32(0,0xDEADBEEF,false);dv.setUint32(4,sid,false);dv.setUint32(8,0,false);
+  dv.setUint32(12,K,false);dv.setUint32(16,bs,false);dv.setUint32(20,fs,false);buf[24]=0xAA;
+  dv.setUint16(25,cols,false); dv.setUint16(27,rows,false); // SYNC帧也写入
+  buf.set(sha.match(/../g).map(h=>parseInt(h,16)).slice(0,32),29);
+  // 文件名按字节截断（中文每字3字节），最多66字节
+  const fnBytes = new TextEncoder().encode(fn);
+  if(fnBytes.length > 66) {
+    setStatus(`⚠ 文件名过长已截断显示（原${fn.length}字符）`);
+  }
+  buf.set(fnBytes.slice(0,66),61);return buf;
+}
+
+// ══ 状态 ══
+let fileData=null,fileName='',fileSize=0,sourceBlocks=[],blockSize=0;
+let sessionId=0,fileChecksum='',playing=false,paused=false;
+let blockIdx=0,roundCount=0,totalPerRound=0,playTimer=null,startTime=null;
+const $=id=>document.getElementById(id);
+
+function getRes(){const[w,h]=$('resolution').value.split('x').map(Number);return{w,h};}
+function getCS(){return parseInt($('cellSize').value);}
+function getIv(){return parseInt($('frameInterval').value);}
+
+function calcCap(){
+  const{w,h}=getRes(),cs=getCS(),cols=Math.floor(w/cs),rows=Math.floor(h/cs);
+  const dc=cols-AS*2,dr=rows-AS*2-HR,bytes=Math.floor(dc*dr/8);
+  $('sCap').textContent=bytes+'B';$('sRate').textContent=(bytes/getIv()).toFixed(1)+' KB/s';
+  $('capInfo').textContent=`${cols}×${rows}格 · ${bytes}B/帧`;return bytes;
+}
+calcCap();
+$('cellSize').addEventListener('input',()=>{$('cellVal').textContent=$('cellSize').value;calcCap();});
+$('frameInterval').addEventListener('input',()=>{$('fpsVal').textContent=$('frameInterval').value;calcCap();});
+$('redundancy').addEventListener('input',()=>{$('redundVal').textContent=$('redundancy').value;});
+$('resolution').addEventListener('change',calcCap);
+
+const uZ=$('uploadZone'),fI=$('fileInput');
+uZ.addEventListener('click',()=>fI.click());
+uZ.addEventListener('dragover',e=>{e.preventDefault();uZ.classList.add('over');});
+uZ.addEventListener('dragleave',()=>uZ.classList.remove('over'));
+uZ.addEventListener('drop',e=>{e.preventDefault();uZ.classList.remove('over');handleFile(e.dataTransfer.files[0]);});
+fI.addEventListener('change',e=>handleFile(e.target.files[0]));
+
+async function handleFile(file){
+  if(!file)return;
+  setStatus('压缩中...');
+  const buf=await file.arrayBuffer();
+  const raw=new Uint8Array(buf);
+  // 压缩并打包（格式：4字节文件名长度 + 文件名UTF-8 + deflate压缩数据）
+  const packed=await compressFile(raw,file.name);
+  fileData=packed; fileName='transfer.bin'; fileSize=fileData.length;
+  fileChecksum=await sha256hex(fileData.buffer);
+  sessionId=(Math.random()*0xFFFFFFFF)>>>0;
+  const bpf=calcCap();blockSize=Math.max(64,bpf-64);
+  sourceBlocks=makeSourceBlocks(fileData,blockSize);
+  const K=sourceBlocks.length;
+  const ratio=(fileData.length/raw.length*100).toFixed(1);
+  $('fileInfo').classList.add('show');
+  $('fiName').textContent=file.name; // 显示原始文件名
+  $('fiMeta').textContent=`${fmt(raw.length)} → ${fmt(fileData.length)} (${ratio}%)`;
+  $('fiK').textContent=`K=${K} · ${blockSize}B/块`;
+  $('sK').textContent=K;$('btnStart').disabled=false;
+  setStatus(`${file.name} 已压缩 · ${fmt(raw.length)}→${fmt(fileData.length)} · K=${K}块`);
+}
+
+$('btnStart').addEventListener('click',startTx);
+$('btnPause').addEventListener('click',togglePause);
+$('btnStop').addEventListener('click',stopTx);
+
+async function startTx(){
+  if(!fileData)return;
+  blockIdx=0;roundCount=0;
+  playLoop._syncFlag=0;
+  const K_blocks = sourceBlocks.length;
+  const redund = parseInt($('redundancy').value)/100;
+  const byRedund = Math.ceil(K_blocks*(1+redund));
+  // 仅 K<10 时强制至少发 2K（小文件补漏），K>=10 正常用冗余比例
+  totalPerRound = K_blocks < 10 ? Math.max(K_blocks*2, byRedund) : byRedund;
+  // SYNC间隔：至少8帧，避免小K时DATA帧被SYNC淹没
+  const syncEvery = Math.max(8, K_blocks);
+  playLoop._syncEvery = syncEvery;
+  playing=true;paused=false;startTime=Date.now();
+  $('btnStart').disabled=true;$('btnPause').disabled=false;$('btnStop').disabled=false;
+  $('progressWrap').classList.add('show');$('stageWrap').classList.add('show');
+  $('pulseDot').classList.add('on');
+  enterFullscreen(); // 自动全屏
+  for(let i=0;i<5;i++){if(!playing)return;doRenderSync();await new Promise(r=>setTimeout(r,getIv()));}
+  playLoop();
+}
+
+function doRenderSync(){
+  const K=sourceBlocks.length,{w,h}=getRes();
+  const {w:_w,h:_h}=getRes(),_cs=getCS();
+  const _cols=Math.floor(w/_cs),_rows=Math.floor(h/_cs);
+  const hdr=makeSyncHdr(sessionId,K,blockSize,fileSize,fileChecksum,fileName,_cols,_rows);
+  renderFrame($('txCanvas'),_cs,hdr,new Uint8Array(blockSize),w,h);
+  $('txCanvas').style.width='100%';
+  $('ftBadge').className='ftbadge sync';$('ftBadge').textContent='SYNC';
+  $('frameDesc').textContent=`会话 ${sessionId.toString(16).toUpperCase().padStart(8,'0')} · K=${K} · ${fmt(fileSize)}`;
+}
+
+function playLoop(){
+  console.log(`[PLAY] playing=${playing} paused=${paused} blockIdx=${blockIdx} totalPerRound=${totalPerRound}`);
+  if(!playing||paused)return;
+  const K=sourceBlocks.length,iv=getIv(),{w,h}=getRes();
+  const enc=ltEncode(sourceBlocks,blockIdx,blockSize);
+  const crc=CRC32(enc);
+  const _cols2=Math.floor(w/getCS()),_rows2=Math.floor(h/getCS());
+  const hdr=makeDataHdr(sessionId,blockIdx,K,blockSize,fileSize,crc,_cols2,_rows2);
+  renderFrame($('txCanvas'),getCS(),hdr,enc,w,h);
+  $('txCanvas').style.width='100%';
+  const pct=Math.round((blockIdx/totalPerRound)*100);
+  $('progressFill').style.width=Math.min(100,pct)+'%';
+  $('progressLabel').textContent=`块 ${blockIdx} / ${totalPerRound} · 第${roundCount+1}轮`;
+  const el=(Date.now()-startTime)/1000;
+  $('progressEta').textContent=`剩余 ~${Math.max(0,((totalPerRound-blockIdx)*iv/1000)).toFixed(0)}s`;
+  $('ftBadge').className='ftbadge data';$('ftBadge').textContent='DATA';
+  $('frameDesc').textContent=`block #${blockIdx} · deg=${getSourceIndices(blockIdx,K).length} · K=${K}`;
+  $('sSent').textContent=blockIdx+roundCount*totalPerRound;
+  $('sRound').textContent=`第${roundCount+1}轮`;$('sElapsed').textContent=el.toFixed(1)+'s';
+  blockIdx++;
+
+  // 轮末：重置并发SYNC
+  if(blockIdx>=totalPerRound){
+    blockIdx=0; roundCount++;
+    setStatus(`第${roundCount}轮完成，持续循环（接收端完成后可停止）`);
+    doRenderSync();
+    playTimer=setTimeout(playLoop,iv*2);
+    return;
+  }
+
+  // 每隔 syncEvery 个 DATA 帧插一次 SYNC
+  if(!playLoop._syncFlag) playLoop._syncFlag = 0;
+  playLoop._syncFlag++;
+  if(playLoop._syncFlag >= (playLoop._syncEvery || sourceBlocks.length)) {
+    playLoop._syncFlag = 0;
+    doRenderSync();
+    // SYNC 发完后继续发当前 blockIdx，不 return，直接进下一帧
+    playTimer=setTimeout(playLoop,iv);
+    return;
+  }
+
+  playTimer=setTimeout(playLoop,iv);
+}
+
+function togglePause(){
+  if(paused){paused=false;$('btnPause').textContent='⏸ 暂停';$('pulseDot').classList.add('on');playLoop();}
+  else{paused=true;$('btnPause').textContent='▶ 继续';$('pulseDot').classList.remove('on');clearTimeout(playTimer);}
+}
+function stopTx(){
+  playing=false;paused=false;clearTimeout(playTimer);$('pulseDot').classList.remove('on');
+  $('btnStart').disabled=false;$('btnPause').disabled=true;$('btnStop').disabled=true;
+  $('btnPause').textContent='⏸ 暂停';setStatus('传输已停止');
+  exitFullscreen();
+}
+function setStatus(m){$('statusBar').innerHTML=m;}
+function fmt(b){if(!b&&b!==0)return'-';if(b<1024)return b+'B';if(b<1048576)return(b/1024).toFixed(1)+'KB';return(b/1048576).toFixed(2)+'MB';}
+
+// ── 全屏逻辑 ──
+// ── 屏幕常亮（Wake Lock）──
+let wakeLock = null;
+async function requestWakeLock() {
+  if ('wakeLock' in navigator) {
+    try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release',()=>{wakeLock=null;}); } catch(e) {}
+  }
+}
+function releaseWakeLock() { if(wakeLock){wakeLock.release();wakeLock=null;} }
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&isFullscreen) requestWakeLock(); });
+
+let isFullscreen = false;
+const fsOverlay = document.getElementById('fullscreenOverlay');
+const txCanvasFS = document.getElementById('txCanvasFS');
+
+document.getElementById('btnFullscreen').addEventListener('click', enterFullscreen);
+
+function enterFullscreen() {
+  isFullscreen = true;
+  fsOverlay.style.display = 'block';
+  requestWakeLock(); // 申请屏幕常亮
+  if (fsOverlay.requestFullscreen) fsOverlay.requestFullscreen().catch(()=>{});
+  // 把当前帧内容复制到全屏canvas
+  if (txCanvas.width > 0) {
+    txCanvasFS.width = txCanvas.width;
+    txCanvasFS.height = txCanvas.height;
+    txCanvasFS.getContext('2d').drawImage(txCanvas, 0, 0);
+  }
+}
+
+function exitFullscreen() {
+  isFullscreen = false;
+  fsOverlay.style.display = 'none';
+  if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  releaseWakeLock(); // 释放屏幕常亮
+}
+
+document.addEventListener('keydown', e => { if (e.key==='Escape') exitFullscreen(); });
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && isFullscreen) exitFullscreen();
+});
+
+// 拦截 renderFrame，全屏时同步渲染到全屏canvas
+const _origRenderFrame = renderFrame;
+renderFrame = function(canvas, cs, hdr, data, cw, ch) {
+  const result = _origRenderFrame(canvas, cs, hdr, data, cw, ch);
+  if (isFullscreen) {
+    txCanvasFS.width = canvas.width;
+    txCanvasFS.height = canvas.height;
+    txCanvasFS.getContext('2d').drawImage(canvas, 0, 0);
+  }
+  return result;
+};
+</script>
+</body>
+</html>

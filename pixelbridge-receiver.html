@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>PixelBridge · 接收端</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Instrument+Serif:ital@0;1&display=swap');
+
+:root {
+  --bg: #f5f2ee;
+  --surface: #ffffff;
+  --surface2: #ede9e3;
+  --border: #d8d2c8;
+  --border2: #c8c0b4;
+  --text: #1a1814;
+  --muted: #8a8278;
+  --accent: #c8440a;
+  --accent-bg: #fdf0eb;
+  --accent2: #1a6b3c;
+  --accent2-bg: #edf7f1;
+  --blue: #1a4a8a;
+  --blue-bg: #edf2fa;
+  --mono: 'IBM Plex Mono', monospace;
+  --serif: 'Instrument Serif', serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  min-height: 100vh;
+  padding: 28px 32px;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 28px;
+  padding-bottom: 18px;
+  border-bottom: 1.5px solid var(--border);
+}
+.logo { font-family: var(--serif); font-size: 26px; color: var(--text); letter-spacing: -0.5px; }
+.logo em { color: var(--accent2); font-style: italic; }
+.role-tag {
+  font-family: var(--mono); font-size: 10px; letter-spacing: 2px;
+  text-transform: uppercase; color: var(--muted);
+  border: 1px solid var(--border2); padding: 2px 8px; border-radius: 2px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 20px;
+  align-items: start;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 18px 20px;
+  margin-bottom: 14px;
+}
+.card-title {
+  font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 14px; padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Camera */
+.camera-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.cam-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; border-bottom: 1px solid var(--border);
+  font-size: 10px; color: var(--muted);
+}
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.dot.on { background: var(--accent2); animation: blink 1.2s infinite; }
+.dot.scan { background: var(--accent); animation: blink 0.7s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+.video-container {
+  position: relative;
+  background: #1a1814;
+  aspect-ratio: 16/9;
+}
+video { width: 100%; height: 100%; object-fit: cover; display: block; }
+#overlayCanvas {
+  position: absolute; top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+}
+#startBtn {
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: var(--mono); font-size: 13px; letter-spacing: 1px;
+  padding: 12px 28px; background: var(--accent2); border: none;
+  border-radius: 4px; color: #fff; font-weight: 600; cursor: pointer;
+}
+#startBtn:hover { background: #145530; }
+
+.cam-footer {
+  display: flex; gap: 8px; padding: 10px 12px;
+  border-top: 1px solid var(--border); align-items: center;
+}
+.cam-footer select {
+  flex: 1; background: var(--surface2); border: 1px solid var(--border);
+  color: var(--text); font-family: var(--mono); font-size: 11px;
+  padding: 5px 8px; border-radius: 3px; outline: none;
+}
+.btn {
+  font-family: var(--mono); font-size: 10px; letter-spacing: 0.5px;
+  padding: 6px 14px; border-radius: 3px; border: 1.5px solid;
+  cursor: pointer; transition: all 0.15s; font-weight: 600;
+}
+.btn-ghost { background: transparent; border-color: var(--border2); color: var(--muted); }
+.btn-ghost:hover { border-color: var(--text); color: var(--text); }
+.btn-green { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+.btn-green:hover { background: #145530; }
+
+/* Config row */
+.cfg-row {
+  display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap;
+}
+.cfg-item {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 4px; padding: 9px 13px; flex: 1; min-width: 120px;
+}
+.cfg-item label {
+  display: block; font-size: 9px; letter-spacing: 1.5px;
+  text-transform: uppercase; color: var(--muted); margin-bottom: 5px;
+}
+.cfg-item .val { font-size: 14px; font-weight: 600; color: var(--accent); }
+.cfg-item input[type=range] { width: 100%; margin-top: 3px; accent-color: var(--accent); }
+
+/* Decoded frame preview */
+.decode-preview {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 6px; margin-bottom: 14px;
+}
+.preview-cell {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 4px; padding: 8px 10px;
+  font-size: 10px;
+}
+.preview-label { color: var(--muted); font-size: 9px; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; }
+.preview-val { font-weight: 600; color: var(--text); word-break: break-all; }
+.preview-val.ok { color: var(--accent2); }
+.preview-val.err { color: var(--accent); }
+.preview-val.muted { color: var(--muted); }
+
+/* Progress */
+.recv-progress { margin-bottom: 14px; }
+.progress-track { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; margin-bottom: 6px; }
+.progress-fill { height: 100%; border-radius: 3px; transition: width 0.4s; width: 0%; background: var(--accent2); }
+.progress-meta { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); }
+
+/* Chunk matrix */
+.matrix-wrap {
+  display: flex; flex-wrap: wrap; gap: 2px;
+  max-height: 100px; overflow-y: auto; padding: 2px;
+}
+.m-dot {
+  width: 7px; height: 7px; border-radius: 1px;
+  background: var(--border);
+}
+.m-dot.got { background: var(--accent2); }
+.m-dot.used { background: var(--blue); }
+
+/* Stats grid */
+.stat-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px;
+}
+.stat-box {
+  background: var(--surface2); border-radius: 4px; padding: 10px 12px;
+}
+.stat-label { font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+.stat-val { font-size: 16px; font-weight: 600; color: var(--text); }
+.stat-val.green { color: var(--accent2); }
+.stat-val.orange { color: var(--accent); }
+.stat-val.blue { color: var(--blue); }
+
+/* Log */
+.log {
+  font-size: 10px; color: var(--muted);
+  max-height: 130px; overflow-y: auto; line-height: 1.8;
+}
+.log-line { padding: 1px 0; border-bottom: 1px solid var(--surface2); }
+.log-line.ok { color: var(--accent2); }
+.log-line.warn { color: var(--accent); }
+.log-line.info { color: var(--blue); }
+
+/* Download */
+.download-area {
+  display: none; background: var(--accent2-bg);
+  border: 1.5px solid var(--accent2); border-radius: 6px;
+  padding: 18px; text-align: center; margin-bottom: 14px;
+}
+.download-area.show { display: block; }
+.download-area h3 { font-family: var(--serif); font-size: 18px; margin-bottom: 6px; color: var(--accent2); }
+.download-area p { font-size: 10px; color: var(--muted); margin-bottom: 14px; }
+.download-btn {
+  font-family: var(--mono); font-size: 12px; letter-spacing: 1px;
+  padding: 11px 28px; background: var(--accent2); border: none;
+  border-radius: 4px; color: #fff; font-weight: 600; cursor: pointer;
+}
+.download-btn:hover { background: #145530; }
+
+/* hidden scan canvas */
+#scanCanvas { display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">Pixel<em>Bridge</em></span>
+  <span class="role-tag">RX · 接收端</span>
+</header>
+
+<div class="layout">
+<div class="left-col">
+
+  <!-- Camera -->
+  <div class="camera-wrap">
+    <div class="cam-header">
+      <div class="dot" id="camDot"></div>
+      <span id="camStatus">摄像头未启动</span>
+      <span style="margin-left:auto;font-size:10px;" id="scanRateLabel">— scan/s</span>
+    </div>
+    <div class="video-container">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="overlayCanvas"></canvas>
+      <button id="startBtn">▶ 启动摄像头</button>
+    </div>
+    <div class="cam-footer">
+      <select id="camSelect"><option>检测摄像头中...</option></select>
+      <button class="btn btn-ghost" id="btnRefresh">刷新</button>
+      <button class="btn btn-ghost" id="btnReset">重置会话</button>
+    </div>
+  </div>
+
+  <!-- Config -->
+
+
+  <!-- Decoded frame info -->
+  <div class="decode-preview">
+    <div class="preview-cell">
+      <div class="preview-label">帧类型</div>
+      <div class="preview-val muted" id="pvType">等待中</div>
+    </div>
+    <div class="preview-cell">
+      <div class="preview-label">编码块 #</div>
+      <div class="preview-val muted" id="pvBlock">-</div>
+    </div>
+    <div class="preview-cell">
+      <div class="preview-label">CRC 校验</div>
+      <div class="preview-val muted" id="pvCRC">-</div>
+    </div>
+    <div class="preview-cell">
+      <div class="preview-label">最近锚点误差</div>
+      <div class="preview-val muted" id="pvAnchor">-</div>
+    </div>
+    <div class="preview-cell">
+      <div class="preview-label">自适应阈值</div>
+      <div class="preview-val muted" id="pvThresh">-</div>
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div class="recv-progress">
+    <div class="progress-track"><div class="progress-fill" id="recvFill"></div></div>
+    <div class="progress-meta">
+      <span id="recvLabel">0 / ? 块已接收</span>
+      <span id="recvPct">0%</span>
+    </div>
+  </div>
+
+  <!-- Download -->
+  <div id="retryHint" style="display:none;background:#fdf0eb;border:1px solid #e8c4b4;border-radius:5px;padding:12px 16px;margin-bottom:14px;font-size:11px;color:#c8440a;">
+    ✗ SHA256校验失败，文件数据有误。请点击「重置会话」后让发送端重新传输。
+  </div>
+  <div class="download-area" id="downloadArea">
+    <h3>传输完成 ✓</h3>
+    <p id="dlMeta">-</p>
+    <button class="download-btn" id="dlBtn">⬇ 下载文件</button>
+  </div>
+
+  <!-- Block matrix -->
+  <div class="card">
+    <div class="card-title">编码块接收图谱</div>
+    <div class="matrix-wrap" id="matrixWrap">
+      <span style="font-size:10px;color:var(--muted);">等待数据...</span>
+    </div>
+  </div>
+
+</div><!-- /left -->
+
+<div class="right-col">
+
+  <div class="card">
+    <div class="card-title">会话信息</div>
+    <div class="stat-grid">
+      <div class="stat-box">
+        <div class="stat-label">Session ID</div>
+        <div class="stat-val blue" id="sSession">-</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">原始块 K</div>
+        <div class="stat-val" id="sK">-</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">已收块数</div>
+        <div class="stat-val green" id="sGot">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">丢帧数</div>
+        <div class="stat-val orange" id="sDrop">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">文件大小</div>
+        <div class="stat-val" id="sFileSize">-</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">解码进度</div>
+        <div class="stat-val green" id="sDecoded">0%</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">文件信息</div>
+    <div style="font-size:11px;line-height:2;color:var(--muted);">
+      <div>文件名：<span style="color:var(--text);font-weight:600;" id="infoFn">-</span></div>
+      <div>SHA-256：<span style="color:var(--text);word-break:break-all;" id="infoHash">-</span></div>
+      <div>块大小：<span style="color:var(--text);" id="infoBlockSize">-</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">事件日志</div>
+    <div class="log" id="logPanel"></div>
+  </div>
+
+</div><!-- /right -->
+</div><!-- /layout -->
+
+<canvas id="scanCanvas"></canvas>
+
+<script>
+// ═══════════════════════════════════════════
+// LT 喷泉码解码器（改进度分布，与发送端完全一致）
+// ═══════════════════════════════════════════
+
+function makePRNG(seed) {
+  let s = seed >>> 0;
+  return () => { s = (Math.imul(1664525,s)+1013904223)>>>0; return s/0xFFFFFFFF; };
+}
+
+function ltDegree(K, rng) {
+  const r = rng();
+  if (r < 0.40) return 1;
+  if (r < 0.70) return 2;
+  if (r < 0.85) return Math.min(3, K);
+  return Math.min(K, Math.max(1, Math.round(Math.exp(rng() * Math.log(K)))));
+}
+
+function getSourceIndices(idx, K) {
+  const rng = makePRNG(idx + 1);
+  const round = Math.floor(idx / K);
+  const pos   = idx % K;
+  if (round === 0) return [pos]; // 第0轮：直接复制各源块
+  if (round === 1) {
+    if (K > 4) return [(pos + Math.floor(K/2)) % K]; // 第1轮：错位补漏
+    return [pos % K]; // K<=4：再复制一遍，靠第2轮随机块补
+  }
+  // 第2轮起随机度分布
+  const deg = Math.min(ltDegree(K, rng), K);
+  const indices = new Set();
+  while(indices.size < deg) indices.add(Math.floor(rng() * K));
+  return [...indices];
+}
+
+// LT解码器（Belief Propagation / Peeling）
+class LTDecoder {
+  constructor(K, blockSize) {
+    this.K = K;
+    this.blockSize = blockSize;
+    this.decoded = new Array(K).fill(null);  // 已还原的原始块
+    this.decodedCount = 0;
+    // 每个编码块：{ data: Uint8Array, neighbours: [sourceIdx...] }
+    this.encodedBlocks = [];
+    // 每个源块被哪些编码块覆盖
+    this.srcToBucket = Array.from({length: K}, () => []);
+    // 待处理队列（度为1的编码块）
+    this.ripple = [];
+  }
+
+  addBlock(blockIdx, data) {
+    const neighbours = getSourceIndices(blockIdx, this.K);
+    // 过滤掉已解码的源块（直接XOR消除）
+    const blockData = new Uint8Array(data);
+    const remaining = [];
+    for (const si of neighbours) {
+      if (this.decoded[si] !== null) {
+        // 已知，直接消去
+        for (let b = 0; b < this.blockSize; b++) blockData[b] ^= this.decoded[si][b];
+      } else {
+        remaining.push(si);
+      }
+    }
+    if (remaining.length === 0) return; // 已完全解码，跳过
+    const entry = { data: blockData, neighbours: remaining };
+    const entryIdx = this.encodedBlocks.length;
+    this.encodedBlocks.push(entry);
+    for (const si of remaining) this.srcToBucket[si].push(entryIdx);
+    if (remaining.length === 1) this.ripple.push(entryIdx);
+    this._propagate();
+  }
+
+  _propagate() {
+    while (this.ripple.length > 0) {
+      const ei = this.ripple.pop();
+      const entry = this.encodedBlocks[ei];
+      if (!entry || entry.neighbours.length !== 1) continue;
+      const si = entry.neighbours[0];
+      if (this.decoded[si] !== null) continue;
+
+      // 解码出原始块 si
+      this.decoded[si] = new Uint8Array(entry.data);
+      this.decodedCount++;
+
+      // 把 si 从所有关联编码块中消去
+      for (const ej of this.srcToBucket[si]) {
+        const other = this.encodedBlocks[ej];
+        if (!other) continue;
+        const idx = other.neighbours.indexOf(si);
+        if (idx === -1) continue;
+        other.neighbours.splice(idx, 1);
+        // XOR消去
+        for (let b = 0; b < this.blockSize; b++) other.data[b] ^= this.decoded[si][b];
+        if (other.neighbours.length === 1) this.ripple.push(ej);
+      }
+    }
+  }
+
+  isComplete() { return this.decodedCount >= this.K; }
+
+  reconstruct(fileSize) {
+    const out = new Uint8Array(fileSize);
+    let offset = 0;
+    for (let i = 0; i < this.K; i++) {
+      if (!this.decoded[i]) return null;
+      const len = Math.min(this.blockSize, fileSize - offset);
+      out.set(this.decoded[i].slice(0, len), offset);
+      offset += len;
+    }
+    return out;
+  }
+}
+
+// ═══════════════════════════════════════════
+// CRC32
+// ═══════════════════════════════════════════
+const CRC32 = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let j = 0; j < 8; j++) c = (c&1) ? (0xEDB88320^(c>>>1)) : (c>>>1);
+    t[i] = c;
+  }
+  return buf => {
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < buf.length; i++) c = t[(c^buf[i])&0xFF]^(c>>>8);
+    return ((c^0xFFFFFFFF)>>>0).toString(16).padStart(8,'0');
+  };
+})();
+
+async function sha256hex(buf) {
+  const h = await crypto.subtle.digest('SHA-256', buf);
+  return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+// ══ 解压工具 ══
+async function decompressFile(data) {
+  // 格式：[4字节 文件名字节长度][文件名UTF-8][deflate压缩数据]
+  const dv = new DataView(data.buffer, data.byteOffset);
+  const fnLen = dv.getUint32(0, false);
+  const fnBytes = data.slice(4, 4 + fnLen);
+  const originalName = new TextDecoder().decode(fnBytes);
+  const compressed = data.slice(4 + fnLen);
+  const ds = new DecompressionStream('deflate');
+  const writer = ds.writable.getWriter();
+  writer.write(compressed);
+  writer.close();
+  const decompressed = new Uint8Array(await new Response(ds.readable).arrayBuffer());
+  return { data: decompressed, name: originalName };
+}
+
+// ═══════════════════════════════════════════
+// 像素矩阵解码
+// ═══════════════════════════════════════════
+
+const ANCHOR_SIZE = 3;
+const HEADER_ROWS = 9; // 需要足够行数放128字节=1024bits，1920px下每行约114格，4行=456格>1024bits
+
+// 颜色定义（与发送端一致）
+const TARGET_COLORS = {
+  TL:    [0xdc, 0x14, 0x14],  // 左上 红    YUV最优4色
+  TR:    [0x00, 0xc8, 0xc8],  // 右上 青
+  BL:    [0x50, 0xc8, 0x00],  // 左下 黄绿
+  BR:    [0x00, 0x3c, 0xdc],  // 右下 蓝
+  BLUE:  [0x1a, 0x18, 0x14],  // 帧头用黑白，BLUE指向黑色（1=黑）
+  BLACK: [0x00, 0x00, 0x00],
+  WHITE: [0xff, 0xff, 0xff],
+};
+
+function colorDist(r1,g1,b1, r2,g2,b2) {
+  return Math.abs(r1-r2) + Math.abs(g1-g2) + Math.abs(b1-b2);
+}
+
+// 从画面像素数据中采样单元格中心颜色
+function sampleCell(pixels, imgW, col, row, cellW, cellH) {
+  const cx = Math.floor(col * cellW + cellW / 2);
+  const cy = Math.floor(row * cellH + cellH / 2);
+  const off = (cy * imgW + cx) * 4;
+  return [pixels[off], pixels[off+1], pixels[off+2]];
+}
+
+// 根据亮度判断黑白bit
+function rgbToBit(r, g, b, threshold) {
+  const brightness = (r * 0.299 + g * 0.587 + b * 0.114);
+  return brightness < threshold ? 1 : 0;
+}
+
+// ── 颜色匹配：扫描搜索区域找目标颜色的边界框 ──
+function findColorBBox(pixels, imgW, imgH, targetColor, searchRect, tolerance) {
+  const { x0, y0, x1, y1 } = searchRect;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  let count = 0;
+  for (let y = y0; y < y1; y += 2) {
+    for (let x = x0; x < x1; x += 2) {
+      const off = (y * imgW + x) * 4;
+      const dist = colorDist(pixels[off],pixels[off+1],pixels[off+2],
+                             targetColor[0],targetColor[1],targetColor[2]);
+      if (dist < tolerance) {
+        if (x < minX) minX = x;  if (y < minY) minY = y;
+        if (x > maxX) maxX = x;  if (y > maxY) maxY = y;
+        count++;
+      }
+    }
+  }
+  if (count < 6) return null;
+  return { x0:minX, y0:minY, x1:maxX, y1:maxY, cx:(minX+maxX)/2, cy:(minY+maxY)/2 };
+}
+
+// ── 自动校准：扫描四个锚点，反推实际格子坐标系 ──
+function calibrateFromAnchors(pixels, imgW, imgH) {
+  const sw = Math.floor(imgW * 0.28);
+  const sh = Math.floor(imgH * 0.28);
+  const TOL = 130;
+
+  const TL = findColorBBox(pixels, imgW, imgH, TARGET_COLORS.TL,
+    {x0:0,       y0:0,       x1:sw,    y1:sh},    TOL); // 左上→RED
+  const TR = findColorBBox(pixels, imgW, imgH, TARGET_COLORS.TR,
+    {x0:imgW-sw, y0:0,       x1:imgW,  y1:sh},    TOL); // 右上→BLUE
+  const BL = findColorBBox(pixels, imgW, imgH, TARGET_COLORS.BL,
+    {x0:0,       y0:imgH-sh, x1:sw,    y1:imgH},  TOL); // 左下→ORANGE
+  const BR = findColorBBox(pixels, imgW, imgH, TARGET_COLORS.BR,
+    {x0:imgW-sw, y0:imgH-sh, x1:imgW,  y1:imgH},  TOL); // 右下→PURPLE
+
+  if (!TL || !TR || !BL || !BR) {
+    const miss = [!TL&&'TL(RED-dc1414)', !TR&&'TR(CYN-00c8c8)', !BL&&'BL(YLG-50c800)', !BR&&'BR(BLU-003cdc)'].filter(Boolean);
+    return { valid:false, reason:`锚点未找到: ${miss.join(',')}` };
+  }
+
+  const anchorMid = Math.floor(ANCHOR_SIZE / 2); // = 1
+  const spanX = TR.cx - TL.cx;
+  const spanY = BL.cy - TL.cy;
+
+  // 枚举发送端可能的整数cellSize（8~32px），找最优匹配
+  // 发送端: cols=floor(canvasW/cs), span=(cols-1-2*anchorMid)*cs
+  let bestCs = 16, bestErr = Infinity, bestCols = 120, bestRows = 67;
+  for (let cs = 8; cs <= 32; cs++) {
+    const tryC = Math.floor(1920 / cs);
+    const tryR = Math.floor(1080 / cs);
+    const exSpanX = (tryC - 1 - 2*anchorMid) * cs;
+    const exSpanY = (tryR - 1 - 2*anchorMid) * cs;
+    const err = Math.abs(spanX - exSpanX) + Math.abs(spanY - exSpanY);
+    if (err < bestErr) { bestErr=err; bestCs=cs; bestCols=tryC; bestRows=tryR; }
+  }
+
+  // 用最优cols精确反算真实cellW/cellH（消除采集卡缩放误差）
+  const spanColCount = bestCols - 1 - 2*anchorMid;
+  const spanRowCount = bestRows - 1 - 2*anchorMid;
+  const cellW = spanX / spanColCount;
+  const cellH = spanY / spanRowCount;
+  const cols = bestCols;
+  const rows = bestRows;
+
+  // originX/originY：从TL锚点中心精确反推
+  const originX = TL.cx - anchorMid*cellW - cellW/2;
+  const originY = TL.cy - anchorMid*cellH - cellH/2;
+
+  // 每2秒打印一次校准详情，方便调试
+  if (!calibrateFromAnchors._lastLog || Date.now()-calibrateFromAnchors._lastLog > 2000) {
+    calibrateFromAnchors._lastLog = Date.now();
+    console.log(
+      `[CAL] TL(RED-dc1e1e) bbox=${Math.round(TL.x1-TL.x0)}×${Math.round(TL.y1-TL.y0)} cx=${Math.round(TL.cx)} cy=${Math.round(TL.cy)}\n` +
+      `[CAL] TR(CYAN-00b4b4) bbox=${Math.round(TR.x1-TR.x0)}×${Math.round(TR.y1-TR.y0)} cx=${Math.round(TR.cx)} cy=${Math.round(TR.cy)}\n` +
+      `[CAL] BL(BLUE-1e50dc) bbox=${Math.round(BL.x1-BL.x0)}×${Math.round(BL.y1-BL.y0)} cx=${Math.round(BL.cx)} cy=${Math.round(BL.cy)}\n` +
+      `[CAL] BR(MGNTA-c800b4) bbox=${Math.round(BR.x1-BR.x0)}×${Math.round(BR.y1-BR.y0)} cx=${Math.round(BR.cx)} cy=${Math.round(BR.cy)}\n` +
+      `[CAL] bboxW=[${[TL,TR,BL,BR].map(a=>Math.round(a.x1-a.x0)).join(',')}] bboxH=[${[TL,TR,BL,BR].map(a=>Math.round(a.y1-a.y0)).join(',')}]\n` +
+      `[CAL] cellW=${cellW.toFixed(2)} cellH=${cellH.toFixed(2)} cols=${cols} rows=${rows}\n` +
+      `[CAL] spanX=${Math.round(spanX)} spanY=${Math.round(spanY)} imgW=${imgW} imgH=${imgH}`
+    );
+  }
+
+  if (cellW < 3 || cellH < 3 || cols < 10 || rows < 6) {
+    return { valid:false, reason:`校准异常 cellW=${cellW.toFixed(1)} cellH=${cellH.toFixed(1)} cols=${cols} rows=${rows} bestCs=${bestCs} err=${bestErr}` };
+  }
+
+  // 用左上锚点中心采样计算颜色误差（仅用于显示）
+  const off = (Math.floor(TL.cy)*imgW + Math.floor(TL.cx))*4;
+  const anchorErr = colorDist(pixels[off],pixels[off+1],pixels[off+2],
+                              TARGET_COLORS.TL[0],TARGET_COLORS.TL[1],TARGET_COLORS.TL[2]);
+
+  return { valid:true, cellW, cellH, originX, originY, cols, rows, anchorErr,
+           spanX, spanY, TL, TR, BL, BR };
+}
+
+// ── 按校准坐标采样格子中心 ──
+function sampleCalib(pixels, imgW, imgH, col, row, originX, originY, cellW, cellH) {
+  const offPx = 0; // 采样偏移固定为0（自动校准已精确）
+  const cx = Math.round(originX + col * cellW + cellW * 0.5 + offPx);
+  const cy = Math.round(originY + row * cellH + cellH * 0.5 + offPx);
+  if (cx < 0 || cy < 0 || cx >= imgW || cy >= imgH) return [128,128,128];
+
+  // 采样格子中心区域的 3×3=9 个点，取平均色（抗压缩噪声）
+  // 采样间距 = cellW/4，确保9个点都在格子中心1/4区域内
+  const step = Math.max(1, Math.round(Math.min(cellW, cellH) * 0.25));
+  let r=0, g=0, b=0, cnt=0;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const px = cx + dx*step, py = cy + dy*step;
+      if (px < 0 || py < 0 || px >= imgW || py >= imgH) continue;
+      const off = (py * imgW + px) * 4;
+      r += pixels[off]; g += pixels[off+1]; b += pixels[off+2];
+      cnt++;
+    }
+  }
+  return [Math.round(r/cnt), Math.round(g/cnt), Math.round(b/cnt)];
+}
+
+// ── Otsu自适应阈值：对一批亮度值找最优二值化分割点 ──
+function otsuThreshold(brightnesses) {
+  if (brightnesses.length === 0) return 128;
+  // 建直方图
+  const hist = new Float32Array(256);
+  for (const b of brightnesses) hist[Math.min(255, Math.max(0, Math.round(b)))]++;
+  const n = brightnesses.length;
+  for (let i = 0; i < 256; i++) hist[i] /= n;
+  // Otsu方法
+  let sumAll = 0;
+  for (let i = 0; i < 256; i++) sumAll += i * hist[i];
+  let sumBg = 0, wBg = 0, maxVar = 0, bestT = 128;
+  for (let t = 0; t < 256; t++) {
+    wBg += hist[t];
+    if (wBg === 0) continue;
+    const wFg = 1 - wBg;
+    if (wFg === 0) break;
+    sumBg += t * hist[t];
+    const mBg = sumBg / wBg;
+    const mFg = (sumAll - sumBg) / wFg;
+    const varBetween = wBg * wFg * (mBg - mFg) ** 2;
+    if (varBetween > maxVar) { maxVar = varBetween; bestT = t; }
+  }
+  return bestT;
+}
+
+// ── 解析一帧（锚点自动校准版）──
+function decodeFrame(pixels, imgW, imgH, _hintCellSize, _threshold) {
+  // 1. 自动校准
+  const calib = calibrateFromAnchors(pixels, imgW, imgH);
+  if (!calib.valid) return { valid:false, anchorErr:999, reason:calib.reason };
+
+  // 先用粗校准值读帧头，帧头里有senderCols可进一步精确校准
+  let { cellW, cellH, originX, originY, cols, rows, anchorErr, spanX, spanY, TL, TR } = calib;
+  const dc0 = ANCHOR_SIZE, dc1 = cols - ANCHOR_SIZE;
+
+  // 2. 自适应阈值：采样帧头+数据区约300个格子，用Otsu找最优阈值
+  const rowStart = ANCHOR_SIZE + HEADER_ROWS;
+  const rowEnd   = rows - ANCHOR_SIZE;
+  const sampleBrightnesses = [];
+  // 从帧头区和数据区都采样，确保黑白都有代表
+  const allRowStart = ANCHOR_SIZE;  // 从帧头第一行开始
+  const totalCells = (rowEnd - allRowStart) * (dc1 - dc0);
+  const sampleStep = Math.max(1, Math.floor(totalCells / 300));
+  let sIdx = 0;
+  for (let r = allRowStart; r < rowEnd; r++) {
+    for (let c = dc0; c < dc1; c++) {
+      if (sIdx++ % sampleStep === 0) {
+        const [pr,pg,pb] = sampleCalib(pixels,imgW,imgH,c,r,originX,originY,cellW,cellH);
+        sampleBrightnesses.push(pr*0.299 + pg*0.587 + pb*0.114);
+      }
+    }
+  }
+  let autoThreshold = otsuThreshold(sampleBrightnesses);
+  // 兜底：Otsu在纯色区域会返回极端值，限制在合理范围
+  if (autoThreshold < 60 || autoThreshold > 200) autoThreshold = 127;
+
+  // 3. 读帧头（从第AS行开始，跳过锚点行，避免色彩污染）
+  const HDR_BITS = 128 * 8;
+  const hdrBits = [];
+  // 调试：打印前几个格子的采样坐标和颜色
+  if (!decodeFrame._hdrDebug || Date.now()-decodeFrame._hdrDebug > 3000) {
+    decodeFrame._hdrDebug = Date.now();
+    console.log(`[DBG] cellW=${cellW.toFixed(3)} cellH=${cellH.toFixed(3)} cols=${cols} rows=${rows}`);
+    console.log(`[DBG] originX=${originX.toFixed(3)} originY=${originY.toFixed(3)}`);
+    console.log(`[DBG] autoThreshold=${autoThreshold}`);
+    for (let dc=0; dc<5; dc++) {
+      const cc = dc0+dc, rr = ANCHOR_SIZE;
+      const cx = Math.round(originX + cc*cellW + cellW*0.5);
+      const cy = Math.round(originY + rr*cellH + cellH*0.5);
+      const [pr,pg,pb] = sampleCalib(pixels,imgW,imgH,cc,rr,originX,originY,cellW,cellH);
+      const bit = rgbToBit(pr,pg,pb,autoThreshold);
+      console.log(`[DBG] hdr[${dc}] col=${cc} px=(${cx},${cy}) rgb=(${pr},${pg},${pb}) bit=${bit}`);
+    }
+  }
+
+  outerHdr:
+  for (let r = ANCHOR_SIZE; r < ANCHOR_SIZE + HEADER_ROWS; r++) {
+    for (let c = dc0; c < dc1; c++) {
+      const [pr,pg,pb] = sampleCalib(pixels,imgW,imgH,c,r,originX,originY,cellW,cellH);
+      hdrBits.push(rgbToBit(pr,pg,pb, autoThreshold));
+      if (hdrBits.length >= HDR_BITS) break outerHdr;
+    }
+  }
+
+  if (hdrBits.length < HDR_BITS) {
+    return { valid:false, anchorErr, reason:`帧头bits不足 ${hdrBits.length}/${HDR_BITS} cols=${cols}` };
+  }
+
+  const hdrBytes = new Uint8Array(128);
+  for (let i=0;i<128;i++) {
+    let b=0;
+    for (let j=0;j<8;j++) b=(b<<1)|(hdrBits[i*8+j]||0);
+    hdrBytes[i]=b;
+  }
+
+  // 3. 解析帧头字段
+  const dv = new DataView(hdrBytes.buffer);
+  const magic = dv.getUint32(0,false);
+  if (magic !== 0xDEADBEEF) {
+    // 打印前64个bit的采样亮度，用于诊断
+    const debugBits = hdrBits.slice(0, 64).join('');
+    const expected  = '11011110101011011011111011101111' + '00000000000000000000000000000001'; // DEADBEEF + session高位
+    console.log('[HDR] 读到  :', debugBits.slice(0,32), debugBits.slice(32,64));
+    console.log('[HDR] 期望  :', expected.slice(0,32), expected.slice(32,64));
+    // XOR找错误位
+    let xor = '';
+    for(let i=0;i<32;i++) xor += (parseInt(debugBits[i])^parseInt(expected[i])) || '·';
+    console.log('[HDR] 差异  :', xor, '(1=错误)');
+    return { valid:false, anchorErr, reason:`magic错误: 0x${magic.toString(16).padStart(8,'0')}` };
+  }
+
+  const session   = dv.getUint32(4,false);
+  const blockIdx  = dv.getUint32(8,false);
+  const K         = dv.getUint32(12,false);
+  // 每帧都打 blockIdx raw bytes
+  const bidBytes = Array.from(hdrBytes.slice(8,12)).map(b=>`${b.toString(16).padStart(2,'0')}(${b.toString(2).padStart(8,'0')})`).join(' ');
+  const frameTypeByte = hdrBytes[24];
+  console.log(`[BID] blockIdx=${blockIdx} type=0x${frameTypeByte.toString(16)} rawBytes=[${bidBytes}]`);
+  const blockSize = dv.getUint32(16,false);
+  const fileSize  = dv.getUint32(20,false);
+  const frameType = hdrBytes[24];
+  const crcHex    = Array.from(hdrBytes.slice(25,29)).map(b=>b.toString(16).padStart(2,'0')).join('');
+
+  if (K===0||K>100000||blockSize===0||blockSize>1048576) {
+    return { valid:false, anchorErr, reason:`帧头值异常 K=${K} bs=${blockSize}` };
+  }
+  // calibrateFromAnchors 已经通过枚举整数cellSize得到精确坐标系
+  // 不需要再用帧头里的 senderCols 重校准
+
+  // 4. 读数据区（黑=1 白=0）
+  const dataBits = [];
+  outerData:
+  for (let r=rowStart;r<rowEnd;r++) {
+    for (let c=dc0;c<dc1;c++) {
+      const [pr,pg,pb] = sampleCalib(pixels,imgW,imgH,c,r,originX,originY,cellW,cellH);
+      dataBits.push(rgbToBit(pr,pg,pb,autoThreshold));  // 用自适应阈值
+      if (dataBits.length >= blockSize*8) break outerData;
+    }
+  }
+
+  const dataBytes = new Uint8Array(blockSize);
+  for (let i=0;i<blockSize;i++) {
+    let b=0;
+    for (let j=0;j<8;j++) b=(b<<1)|(dataBits[i*8+j]||0);
+    dataBytes[i]=b;
+  }
+
+  // 5. SYNC帧读SHA256+文件名
+  let frameSHA=null, frameFileName=null;
+  if (frameType===0xAA) {
+    // SYNC帧布局：magic(4)+session(4)+blockIdx(4)+K(4)+blockSize(4)+fileSize(4)+type(1)+cols(2)+rows(2)+SHA256(32)+filename(57)
+    // 偏移：0         4         8            12    16           20         24    25      27      29             61
+    frameSHA = Array.from(hdrBytes.slice(29,61)).map(b=>b.toString(16).padStart(2,'0')).join('');
+    frameFileName = new TextDecoder().decode(hdrBytes.slice(61).filter(b=>b!==0));
+  }
+
+  return {
+    valid:true, anchorErr, cellW, cellH, cols, rows, autoThreshold,
+    session, blockIdx, K, blockSize, fileSize, frameType,
+    crcHex, dataBytes, sha256hex:frameSHA, fileName:frameFileName
+  };
+}
+
+// ═══════════════════════════════════════════
+// 应用逻辑
+// ═══════════════════════════════════════════
+let decoder = null;
+let sessionId = null;
+let K = 0, blockSize = 0, fileSize = 0;
+let expectedSHA = null, fileName = null;
+let gotBlocks = 0, dropCount = 0;
+let matrixDots = [];
+let transferDone = false;
+
+// Scan stats
+let scanFrames = 0, lastScanT = Date.now();
+let lastDecodedBlockIdx = -1;
+
+const video = document.getElementById('video');
+const overlayCanvas = document.getElementById('overlayCanvas');
+const scanCanvas = document.getElementById('scanCanvas');
+const startBtn = document.getElementById('startBtn');
+const camDot = document.getElementById('camDot');
+
+const scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
+const overlayCtx = overlayCanvas.getContext('2d');
+
+// Camera
+async function enumCameras() {
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  const cams = devices.filter(d => d.kind === 'videoinput');
+  const sel = document.getElementById('camSelect');
+  sel.innerHTML = '';
+  cams.forEach((c, i) => {
+    const opt = document.createElement('option');
+    opt.value = c.deviceId;
+    opt.textContent = c.label || `摄像头 ${i+1}`;
+    sel.appendChild(opt);
+  });
+}
+
+let stream = null;
+let scanningActive = false;
+
+startBtn.addEventListener('click', startCamera);
+document.getElementById('btnRefresh').addEventListener('click', enumCameras);
+document.getElementById('btnReset').addEventListener('click', resetSession);
+
+
+async function startCamera() {
+  try {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    const deviceId = document.getElementById('camSelect').value;
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { deviceId: deviceId ? { exact: deviceId } : undefined, width: { ideal: 1920 }, height: { ideal: 1080 } }
+    });
+    video.srcObject = stream;
+    startBtn.style.display = 'none';
+    camDot.classList.add('on');
+    document.getElementById('camStatus').textContent = '摄像头运行中';
+    await enumCameras();
+    log('摄像头已启动', 'ok');
+    scanningActive = true;
+    requestAnimationFrame(scanLoop);
+  } catch(e) {
+    log('摄像头错误: ' + e.message, 'warn');
+    alert('无法访问摄像头: ' + e.message);
+  }
+}
+
+// Scan loop
+const SCAN_INTERVAL_MS = 60;
+let lastScanFrame = 0;
+
+function scanLoop(ts) {
+  requestAnimationFrame(scanLoop);
+  if (ts - lastScanFrame < SCAN_INTERVAL_MS) return;
+  lastScanFrame = ts;
+  if (video.readyState !== video.HAVE_ENOUGH_DATA) return;
+  if (!scanningActive) return;
+
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || !vh) return;
+
+  scanCanvas.width = vw; scanCanvas.height = vh;
+  scanCtx.drawImage(video, 0, 0, vw, vh);
+  const imgData = scanCtx.getImageData(0, 0, vw, vh);
+
+  const result = decodeFrame(imgData.data, vw, vh, 16, 128); // 参数由自动校准决定，固定值无影响
+
+  // overlay
+  overlayCanvas.width = overlayCanvas.offsetWidth;
+  overlayCanvas.height = overlayCanvas.offsetHeight;
+  overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+  // scan rate
+  scanFrames++;
+  const now = Date.now();
+  if (now - lastScanT >= 1000) {
+    document.getElementById('scanRateLabel').textContent = scanFrames + ' scan/s';
+    scanFrames = 0; lastScanT = now;
+  }
+
+  document.getElementById('pvAnchor').textContent = result.anchorErr ? Math.round(result.anchorErr) : '-';
+  document.getElementById('pvAnchor').className = 'preview-val ' + (result.anchorErr < 100 ? 'ok' : 'err');
+
+  if (!result.valid) {
+    // 每2秒打印一次失败原因，避免日志刷屏
+    if (!scanLoop._lastWarn || Date.now() - scanLoop._lastWarn > 2000) {
+      scanLoop._lastWarn = Date.now();
+      log(`解码失败：${result.reason || '未知'} · 锚点误差=${Math.round(result.anchorErr)}`, 'warn');
+    }
+    return;
+  }
+
+  // 绘制校准后的 overlay（用实际计算出的坐标，不用假定的cellSize）
+  drawCalibratedOverlay(result, vw, vh);
+  if (result.autoThreshold !== undefined)
+    document.getElementById('pvThresh').textContent = result.autoThreshold;
+
+  processDecodedFrame(result);
+}
+
+function drawCalibratedOverlay(result, vw, vh) {
+  if (!result.valid) return;
+  const { originX, originY, cellW, cellH, cols, rows } = result;
+  const sx = overlayCanvas.width / vw, sy = overlayCanvas.height / vh;
+
+  // 画整体边框
+  overlayCtx.strokeStyle = 'rgba(26,107,60,0.5)';
+  overlayCtx.lineWidth = 1.5;
+  overlayCtx.strokeRect(
+    originX*sx, originY*sy,
+    cols*cellW*sx, rows*cellH*sy
+  );
+
+  // 四个锚点框
+  const aw = ANCHOR_SIZE*cellW*sx, ah = ANCHOR_SIZE*cellH*sy;
+  const rx = (cols-ANCHOR_SIZE)*cellW*sx, by = (rows-ANCHOR_SIZE)*cellH*sy;
+  overlayCtx.strokeStyle = 'rgba(220,20,20,0.9)';    // TL 红
+  overlayCtx.lineWidth = 2;
+  overlayCtx.strokeRect(originX*sx,       originY*sy,       aw, ah);
+  overlayCtx.strokeStyle = 'rgba(0,200,200,0.9)';    // TR 青
+  overlayCtx.strokeRect(originX*sx+rx,    originY*sy,       aw, ah);
+  overlayCtx.strokeStyle = 'rgba(80,200,0,0.9)';     // BL 黄绿
+  overlayCtx.strokeRect(originX*sx,       originY*sy+by,    aw, ah);
+  overlayCtx.strokeStyle = 'rgba(0,60,220,0.9)';     // BR 蓝
+  overlayCtx.strokeRect(originX*sx+rx,    originY*sy+by,    aw, ah);
+
+  // 帧头区蓝色标注
+  overlayCtx.fillStyle = 'rgba(26,74,138,0.15)';
+  overlayCtx.fillRect(
+    (originX + ANCHOR_SIZE*cellW)*sx,
+    originY*sy,
+    (cols-ANCHOR_SIZE*2)*cellW*sx,
+    HEADER_ROWS*cellH*sy
+  );
+
+  // 左上角显示实际格子尺寸
+  overlayCtx.fillStyle = 'rgba(26,107,60,0.9)';
+  overlayCtx.font = `bold ${Math.max(10, Math.round(12*sx))}px monospace`;
+  overlayCtx.fillText(
+    `${cols}×${rows}格 ${cellW.toFixed(1)}×${cellH.toFixed(1)}px`,
+    (originX+4)*sx, (originY-4)*sy
+  );
+}
+
+function processDecodedFrame(result) {
+  const { session, blockIdx, K: frameK, blockSize: frameBS, fileSize: frameFS,
+          frameType, crcHex, dataBytes, sha256hex: frameSHA, fileName: frameFN } = result;
+
+  const typeStr = frameType===0xAA?'SYNC':frameType===0xFF?'DATA':'UNK';
+  console.log(`[FRAME] type=${typeStr} blockIdx=${blockIdx} crc=${crcHex}`);
+
+  // SYNC帧：无论session是否匹配都更新文件名和SHA（发送端会周期性发送）
+  if (frameType === 0xAA) {
+    if (sessionId !== session) {
+      initSession(session, frameK, frameBS, frameFS, frameSHA, frameFN);
+    } else if (frameFN && frameFN !== '未知文件') {
+      // 同一session但文件名之前没收到，现在补上
+      if (!fileName || fileName === '未知文件') {
+        fileName = frameFN;
+        document.getElementById('infoFn').textContent = fileName;
+        log(`文件名已更新：${fileName}`, 'info');
+      }
+      if (frameSHA && (!expectedSHA || expectedSHA === '0'.repeat(64))) {
+        expectedSHA = frameSHA;
+        document.getElementById('infoHash').textContent = frameSHA.slice(0,16)+'...';
+      }
+    }
+    document.getElementById('pvType').textContent = 'SYNC';
+    document.getElementById('pvType').className = 'preview-val';
+    return;
+  }
+
+  // DATA帧
+  if (frameType !== 0xFF) return;
+  if (!decoder || sessionId !== session) {
+    // 收到数据帧但还没SYNC，用帧头信息初始化
+    if (!sessionId) initSession(session, frameK, frameBS, frameFS, null, null);
+  }
+  if (sessionId !== session) return;
+  if (blockIdx === lastDecodedBlockIdx) return; // 同一帧重复
+
+  // CRC校验
+  const actualCRC = CRC32(dataBytes);
+  const crcOk = actualCRC === crcHex;
+
+  document.getElementById('pvType').textContent = 'DATA';
+  document.getElementById('pvType').className = 'preview-val ok';
+  document.getElementById('pvBlock').textContent = '#' + blockIdx;
+  document.getElementById('pvCRC').textContent = crcOk ? '✓ OK' : '✗ FAIL';
+  document.getElementById('pvCRC').className = 'preview-val ' + (crcOk ? 'ok' : 'err');
+  if (result.autoThreshold !== undefined)
+    document.getElementById('pvThresh').textContent = result.autoThreshold;
+
+  if (!crcOk) {
+    dropCount++;
+    document.getElementById('sDrop').textContent = dropCount;
+    // 每次CRC失败都打印，不节流
+    console.log(`[CRC FAIL] block#${blockIdx} expect=${crcHex} actual=${actualCRC}`);
+    return;
+  }
+  console.log(`[CRC OK] block#${blockIdx}`);
+
+  lastDecodedBlockIdx = blockIdx;
+  camDot.classList.remove('on');
+  camDot.classList.add('scan');
+
+  // 喂给LT解码器
+  decoder.addBlock(blockIdx, dataBytes);
+  gotBlocks++;
+  document.getElementById('sGot').textContent = gotBlocks;
+  console.log(`[LT] addBlock#${blockIdx} → decodedCount=${decoder.decodedCount}/${decoder.K} gotBlocks=${gotBlocks}`);
+
+  // 更新matrix dot
+  if (matrixDots[blockIdx % matrixDots.length]) {
+    matrixDots[blockIdx % matrixDots.length].classList.add('got');
+  }
+
+  // 进度
+  const decodedPct = Math.round((decoder.decodedCount / K) * 100);
+  document.getElementById('recvFill').style.width = decodedPct + '%';
+  document.getElementById('recvLabel').textContent = `${gotBlocks} 块已收 · ${decoder.decodedCount}/${K} 源块已解`;
+  document.getElementById('recvPct').textContent = decodedPct + '%';
+  document.getElementById('sDecoded').textContent = decodedPct + '%';
+
+  if (decoder.isComplete() && !transferDone) {
+    finalizeFile();
+  }
+}
+
+function initSession(session, frameK, frameBS, frameFS, sha, fn) {
+  sessionId = session;
+  K = frameK; blockSize = frameBS; fileSize = frameFS;
+  expectedSHA = sha; fileName = fn || '未知文件';
+  gotBlocks = 0; dropCount = 0; transferDone = false;
+  lastDecodedBlockIdx = -1;
+
+  decoder = new LTDecoder(K, blockSize);
+
+  document.getElementById('sSession').textContent = session.toString(16).toUpperCase();
+  document.getElementById('sK').textContent = K;
+  document.getElementById('sFileSize').textContent = formatBytes(fileSize);
+  document.getElementById('infoFn').textContent = fileName;
+  document.getElementById('infoHash').textContent = sha ? sha.slice(0,16)+'...' : '等待SYNC帧';
+  document.getElementById('infoBlockSize').textContent = blockSize + ' B';
+
+  // 初始化矩阵图谱（显示K个点）
+  const wrap = document.getElementById('matrixWrap');
+  wrap.innerHTML = '';
+  matrixDots = [];
+  for (let i = 0; i < K; i++) {
+    const d = document.createElement('div');
+    d.className = 'm-dot';
+    d.title = `源块 ${i}`;
+    wrap.appendChild(d);
+    matrixDots.push(d);
+  }
+
+  log(`新会话 ${session.toString(16).toUpperCase()} · K=${K} · ${formatBytes(fileSize)}`, 'info');
+}
+
+async function finalizeFile() {
+  transferDone = true;
+  scanningActive = false; // 停止扫描
+  camDot.classList.remove('scan');
+  camDot.classList.add('on');
+
+  log('所有源块已解码，重建文件...', 'info');
+
+  const fileBytes = decoder.reconstruct(fileSize);
+  if (!fileBytes) {
+    log('文件重建失败', 'warn'); return;
+  }
+
+  // SHA256校验
+  const actualSHA = await sha256hex(fileBytes.buffer);
+  if (expectedSHA && actualSHA !== expectedSHA) {
+    log('SHA256校验失败！文件可能损坏', 'warn');
+    log('期望: ' + expectedSHA.slice(0,16) + '...', 'warn');
+    log('实际: ' + actualSHA.slice(0,16) + '...', 'warn');
+    document.getElementById('infoState').textContent = '✗ 校验失败';
+    const rh = document.getElementById('retryHint');
+    if(rh) rh.style.display = 'block';
+    return;
+  }
+
+  log('SHA256校验通过 ✓', 'ok');
+
+  // 解压还原原始文件
+  let finalData = fileBytes;
+  let finalName = fileName;
+  try {
+    const unpacked = await decompressFile(fileBytes);
+    finalData = unpacked.data;
+    finalName = unpacked.name;
+    log(`解压完成：${finalName} (${formatBytes(finalData.length)})`, 'ok');
+  } catch(e) {
+    log(`解压失败，以原始格式下载：${e.message}`, 'warn');
+  }
+
+  document.getElementById('infoFn').textContent = finalName;
+  document.getElementById('infoHash').textContent = actualSHA;
+  document.getElementById('recvFill').style.width = '100%';
+  document.getElementById('recvPct').textContent = '100%';
+  document.getElementById('sDecoded').textContent = '100%';
+
+  const blob = new Blob([finalData]);
+  const url = URL.createObjectURL(blob);
+
+  const dlArea = document.getElementById('downloadArea');
+  dlArea.classList.add('show');
+  document.getElementById('dlMeta').textContent = `${finalName} · ${formatBytes(finalData.length)} · SHA256 ✓`;
+  document.getElementById('dlBtn').onclick = () => {
+    const a = document.createElement('a'); a.href = url; a.download = finalName; a.click();
+  };
+  log(`文件重建完成：${finalName} (${formatBytes(finalData.length)})`, 'ok');
+}
+
+function resetSession() {
+  sessionId = null; decoder = null; K = 0; blockSize = 0;
+  fileSize = 0; expectedSHA = null; fileName = null;
+  gotBlocks = 0; dropCount = 0; transferDone = false; lastDecodedBlockIdx = -1;
+
+  ['sSession','sK','sFileSize','infoFn','infoHash','infoBlockSize'].forEach(id => {
+    document.getElementById(id).textContent = '-';
+  });
+  document.getElementById('sGot').textContent = '0';
+  document.getElementById('sDrop').textContent = '0';
+  document.getElementById('sDecoded').textContent = '0%';
+  document.getElementById('recvFill').style.width = '0%';
+  document.getElementById('recvLabel').textContent = '0 / ? 块已接收';
+  document.getElementById('recvPct').textContent = '0%';
+  document.getElementById('downloadArea').classList.remove('show');
+  const rh = document.getElementById('retryHint');
+  if(rh) rh.style.display='none';
+  scanningActive = true; // 重置后恢复扫描
+  document.getElementById('matrixWrap').innerHTML = '<span style="font-size:10px;color:var(--muted);">等待数据...</span>';
+  matrixDots = [];
+  camDot.classList.remove('scan');
+  log('会话已重置', 'info');
+}
+
+function log(msg, type='') {
+  const panel = document.getElementById('logPanel');
+  const line = document.createElement('div');
+  line.className = 'log-line ' + type;
+  const t = new Date().toLocaleTimeString('zh', {hour12:false});
+  line.textContent = `[${t}] ${msg}`;
+  panel.appendChild(line);
+  panel.scrollTop = panel.scrollHeight;
+  while (panel.children.length > 120) panel.removeChild(panel.firstChild);
+}
+
+function formatBytes(b) {
+  if (!b) return '-';
+  if (b < 1024) return b + 'B';
+  if (b < 1048576) return (b/1024).toFixed(1) + 'KB';
+  return (b/1048576).toFixed(2) + 'MB';
+}
+
+enumCameras();
+log('接收端已就绪，等待摄像头启动...', 'info');
+</script>
+</body>
+</html>
